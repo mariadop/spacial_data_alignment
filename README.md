@@ -5,9 +5,8 @@ Spacial alignment will allow comparison of the data regardless of the raceline t
 Available data (used in analysis and algorithm creation):
   Racebox Micro sensor:
   - GPS -> latitude, longitude, altitude
-  - Accelerometer -> Ax, Ay, Az
   - Gyroscope -> GyroX, GyroY, GyroZ
   - Speed (m/s)
-  - GForce -> GForceX, GForceY, GForceZ
+  - Accelerometer -> GForceX, GForceY, GForceZ
   - TimeStamp
   - Lap (number of the lap, divided by the RaceBox software)
