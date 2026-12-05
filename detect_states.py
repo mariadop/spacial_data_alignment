@@ -16,3 +16,5 @@ def class LapState:
     
     # apex detection method
     # various methods but we can use 
+    
+    # dzielić na szybkei wolne i średnie zakręty pod względem prędkości i przyspieszenia
