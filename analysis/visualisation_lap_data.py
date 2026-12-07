@@ -59,7 +59,7 @@ def enable_distance_measurement_and_data(fig, ax, data):
             f"Lap: {int(point['Lap'])}\n"
             f"ax: {ax_value:.2f} m/s²\n"
             f"ay: {ay_value:.2f} m/s²\n"
-            f"Yaw rate: {yaw_rate:.2f} °/s",
+            f"Yaw rate: {yaw_rate:.2f} °/s\n"
             xy=(point["X"], point["Y"]),
             xytext=(10, 10),
             textcoords="offset points",
@@ -105,6 +105,8 @@ endurance_clean_fsp = endurance_fsp[(endurance_fsp["Lap"] != 0) & (endurance_fsp
 
 endurance_clean_fsaa = convert_to_meters(endurance_clean_fsaa)
 endurance_clean_fsp = convert_to_meters(endurance_clean_fsp)
+
+
 
 endurance_clean_fsaa.to_csv("data/endurance_clean_fsaa.csv", index=False)
 
