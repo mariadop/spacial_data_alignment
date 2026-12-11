@@ -1,18 +1,22 @@
-from curses import window
-
 import pandas as pd
 import numpy as np
 from pyproj import Transformer
 from scipy.signal import savgol_filter
+import matplotlib.pyplot as plt
 
 
 class DataExtractor:
     def __init__(self, data):
         self.data = data
 
-    def convert_to_meters(self, data):
+    def prepare_data(self, data):
         data = data.copy()
-
+        
+        data["ax"] = data["GForceY"] * 9.81
+        data["ay"] = data["GForceX"] * 9.81
+        data["gx"] = data["GyroY"]
+        data["gy"] = data["GyroX"]
+        
         transformer = Transformer.from_crs(
             "EPSG:4326",
             "EPSG:32633",
@@ -34,7 +38,7 @@ class DataExtractor:
     # for a straight line, the turning radius is infinite
     # (or a very large number because our data
     # never really shows a perfectly straight line)
-    def calculate_turning_radius_parametric(self, data):
+    def calculate_turning_radius_parametric(self, data, window=11):
         # Parametric Curvature Method is used
         data = data.copy()
 
@@ -168,8 +172,6 @@ class DataExtractor:
         # Calculate yaw rate and lateral acceleration curvatures
         # just an additional measure
         data["yaw_rate"] = np.deg2rad(data["GyroZ"])
-        data["ax"] = data["GForceX"] * 9.81
-        data["ay"] = data["GForceY"] * 9.81
 
         v = data["Speed"].where(data["Speed"] > 2.0)
 
@@ -178,9 +180,88 @@ class DataExtractor:
 
         return data
 
+    def plot_turning_radius_histogram(self, data):
+
+        radius = data["turning_radius"]
+
+        radius = radius[np.isfinite(radius)]
+        radius = radius[radius > 0]
+
+        plt.figure(figsize=(12, 6))
+
+        plt.hist(
+            radius,
+            bins=np.arange(0, 105, 5),
+            edgecolor="black"
+        )
+
+        plt.xlabel("Turning radius [m]")
+        plt.ylabel("Number of samples")
+        plt.title("Turning radius distribution")
+        plt.grid(axis="y", alpha=0.3)
+
+        plt.show()
+    
+    def plot_radius_on_track(self, data):
+
+        lap = data[data["Lap"] == 2]
+
+        plt.figure(figsize=(14, 6))
+
+        scatter = plt.scatter(
+            lap["X"],
+            lap["Y"],
+            c=lap["turning_radius"],
+            cmap="turbo",
+            vmin=0,
+            vmax=50,
+            s=10
+        )
+
+        plt.colorbar(scatter, label="Turning radius [m]")
+
+        plt.xlabel("X [m]")
+        plt.ylabel("Y [m]")
+        plt.title("Turning radius along trajectory")
+
+        plt.axis("equal")
+        plt.grid(alpha=0.3)
+        plt.show()
+
+    def compare_radius_histograms(self, data):
+
+        bins = np.arange(0, 105, 5)
+
+        plt.figure(figsize=(12, 6))
+
+        plt.hist(
+            data["turning_radius"].dropna(),
+            bins=bins,
+            alpha=0.5,
+            label="3-Point Circle"
+        )
+
+        plt.hist(
+            data["turning_radius_parametric"].dropna(),
+            bins=bins,
+            alpha=0.5,
+            label="Parametric"
+        )
+
+        plt.xlabel("Turning radius [m]")
+        plt.ylabel("Number of samples")
+        plt.title("Comparison of radius estimation methods")
+
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.show()
+    
     def extract_values(self, data):
-        data = self.convert_to_meters(data)
+        data = self.prepare_data(data)
         data = self.calculate_turning_radius_parametric(data)
         data = self.calculate_turning_radius_3point(data)
         data = self.add_additional_features(data)
+        self.plot_turning_radius_histogram(data)
+        self.plot_radius_on_track(data)
+        self.compare_radius_histograms(data)
         return data
