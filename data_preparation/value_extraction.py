@@ -178,6 +178,20 @@ class DataExtractor:
         data["curvature_gyro"] = data["yaw_rate"] / v
         data["curvature_acc"] = data["ay"] / v**2
 
+        v = data["Speed"] / 3.6
+        r = np.deg2rad(data["GyroZ"])
+        ay = data["GForceX"] * 9.81
+
+        v = v.where(v > 2.0)
+
+        data["turning_radius_gyro"] = (
+            v / r.abs().where(r.abs() > 0.01)
+        )
+
+        data["turning_radius_acc"] = (
+            v**2 / ay.abs().where(ay.abs() > 0.1)
+        )
+
         return data
 
     def plot_turning_radius_histogram(self, data):
@@ -202,6 +216,28 @@ class DataExtractor:
 
         plt.show()
     
+    def plot_turning_radius_histogram_parametric(self, data):
+
+        radius = data["turning_radius_parametric"]
+
+        radius = radius[np.isfinite(radius)]
+        radius = radius[radius > 0]
+
+        plt.figure(figsize=(12, 6))
+
+        plt.hist(
+            radius,
+            bins=np.arange(0, 105, 5),
+            edgecolor="black"
+        )
+
+        plt.xlabel("Turning radius [m]")
+        plt.ylabel("Number of samples")
+        plt.title("Turning radius distribution")
+        plt.grid(axis="y", alpha=0.3)
+
+        plt.show()    
+
     def plot_radius_on_track(self, data):
 
         lap = data[data["Lap"] == 2]
@@ -255,13 +291,51 @@ class DataExtractor:
         plt.legend()
         plt.grid(alpha=0.3)
         plt.show()
-    
+
+    def plot_small_radius(self, data, radius_limit_lower=5, radius_limit_upper=10):
+
+        lap = data[data["Lap"] == 2]
+
+        small_radius = lap[
+            (lap["turning_radius"] < radius_limit_upper) &
+            (lap["turning_radius"] > radius_limit_lower)
+        ]
+
+        plt.figure(figsize=(14, 6))
+
+        plt.plot(
+            lap["X"],
+            lap["Y"],
+            color="gray",
+            alpha=0.5,
+            label="Trajectory"
+        )
+
+        plt.scatter(
+            small_radius["X"],
+            small_radius["Y"],
+            color="red",
+            s=15,
+            label=f"{radius_limit_lower} m < Radius < {radius_limit_upper} m"
+        )
+
+        plt.xlabel("X [m]")
+        plt.ylabel("Y [m]")
+        plt.title("Small turning radius detection")
+
+        plt.axis("equal")
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.show()
+
     def extract_values(self, data):
         data = self.prepare_data(data)
         data = self.calculate_turning_radius_parametric(data)
         data = self.calculate_turning_radius_3point(data)
         data = self.add_additional_features(data)
         self.plot_turning_radius_histogram(data)
+        self.plot_turning_radius_histogram_parametric(data)
         self.plot_radius_on_track(data)
         self.compare_radius_histograms(data)
+        self.plot_small_radius(data)
         return data

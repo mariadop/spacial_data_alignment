@@ -82,5 +82,23 @@ import numpy as np
 
 # plt.show()
 data = pd.read_csv("data/endurance_fsaa.csv")
+data = data[(data["Lap"] != 1) & (data["Lap"] != 0)]
 extractor = DataExtractor(data)
 data = extractor.extract_values(data)
+
+valid = data[
+    np.isfinite(data["turning_radius"])
+    & (data["turning_radius"] > 0)
+].copy()
+
+valid["small_radius"] = valid["turning_radius"] < 5
+
+statistics = valid.groupby("Lap").agg(
+    total_samples=("turning_radius", "count"),
+    small_radius_samples=("small_radius", "sum"),
+    small_radius_percentage=("small_radius", "mean")
+)
+
+statistics["small_radius_percentage"] *= 100
+
+print(statistics)

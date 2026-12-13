@@ -19,6 +19,10 @@ def convert_to_meters(data):
 
     data["X"] = x - x[0]
     data["Y"] = y - y[0]
+    data["ax"] = data["GForceY"] * 9.81
+    data["ay"] = data["GForceX"] * 9.81
+    data["gx"] = data["GyroY"]
+    data["gy"] = data["GyroX"]
 
     return data
 
@@ -184,6 +188,21 @@ plt.xlabel("X [m]")
 plt.ylabel("Y [m]")
 plt.title("Vehicle positions at equal cumulative distances")
 plt.axis("equal")
+plt.grid()
+plt.legend()
+
+plt.figure(figsize=(12, 8))
+
+for lap_id, lap in endurance_fsaa.groupby("Lap"):
+    plt.plot(
+        lap["lap_time"],
+        lap["GyroZ"],
+        label=f"Lap {lap_id}"
+    )
+
+plt.xlabel("Time")
+plt.ylabel("Yaw rate (°/s)")
+plt.title("Comparison of yaw rate over time FSAA")
 plt.grid()
 plt.legend()
 
