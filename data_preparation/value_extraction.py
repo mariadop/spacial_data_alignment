@@ -212,7 +212,7 @@ class DataExtractor:
 
         plt.hist(
             radius,
-            bins=np.arange(0, 105, 5),
+            bins=np.arange(0, 102.5, 2.5),
             edgecolor="black"
         )
 
@@ -234,7 +234,7 @@ class DataExtractor:
 
         plt.hist(
             radius,
-            bins=np.arange(0, 105, 5),
+            bins=np.arange(0, 102.5, 2.5),
             edgecolor="black"
         )
 
@@ -273,7 +273,7 @@ class DataExtractor:
 
     def compare_radius_histograms(self, data):
 
-        bins = np.arange(0, 105, 5)
+        bins = np.arange(0, 102.5, 2.5)
 
         plt.figure(figsize=(12, 6))
 
@@ -381,8 +381,8 @@ class DataExtractor:
         data = self.calculate_dynamic_features(data)
         data = self.add_additional_features(data)
         # self.plot_turning_radius_histogram(data)
-        # self.plot_turning_radius_histogram_parametric(data)
-        self.plot_radius_on_track(data)
+        self.plot_turning_radius_histogram_parametric(data)
+        # self.plot_radius_on_track(data)
         # self.compare_radius_histograms(data)
         # self.plot_small_radius(data)
         return data
