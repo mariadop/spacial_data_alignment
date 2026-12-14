@@ -225,16 +225,22 @@ corner_data_1 = lap.iloc[250:370].copy()
 corner_data_2 = lap.iloc[500:580].copy()
 corner_data_3 = lap.iloc[550:640].copy()
 corner_data_4 = lap.iloc[620:700].copy()
-corner_data_5 = lap.iloc[680:810].copy()
+corner_data_5 = lap.iloc[680:795].copy()
 corner_data_6 = lap.iloc[960:1080].copy()
 corner_data_7 = lap.iloc[1060:1240].copy()
 corner_data_8 = lap.iloc[1350:1470].copy()
 corner_data_9 = lap.iloc[1420:1550].copy()
 
-# plot_selected_corner(lap, corner_data_1)
+straight_data_1 = lap.iloc[1:85].copy()
+straight_data_2 = lap.iloc[200:250].copy()
+straight_data_3 = lap.iloc[440:500].copy()
+straight_data_4 = lap.iloc[795:830].copy()
+straight_data_5 = lap.iloc[910:950].copy()
+straight_data_6 = lap.iloc[1310:1350].copy()
+plot_selected_corner(lap, straight_data_6)
 
 corner_ranges = {
-    1: (250, 370),
+    1: (250, 390),
     2: (500, 580),
     3: (550, 640),
     4: (620, 700),
@@ -245,7 +251,16 @@ corner_ranges = {
     9: (1420, 1550)
 }
 
-i = 1
+straight_ranges = {
+    1: (1, 85),
+    2: (200, 250),
+    3: (440, 500),
+    4: (795, 830),
+    5: (910, 950),
+    6: (1310, 1350)
+}
+
+# i = 1
 # for corner_id, (start, end) in corner_ranges.items():
 
 #     corner_data = lap.iloc[start:end].copy()
@@ -254,6 +269,16 @@ i = 1
 
 #     parameter_analysis(corner_data, i)
 #     i += 1
+
+# j = 1
+# for corner_id, (start, end) in straight_ranges.items():
+
+#     corner_data = lap.iloc[start:end].copy()
+
+#     print(f"Straight {corner_id}")
+
+#     parameter_analysis(corner_data, j)
+#     j += 1
 
 
 # statistics of each corner
@@ -299,8 +324,176 @@ def analyse_corner_parameters(lap, corner_ranges):
     return pd.DataFrame(results)
 
 
-statistics = analyse_corner_parameters(lap, corner_ranges)
+# statistics = analyse_corner_parameters(lap, corner_ranges)
 
-print(statistics.round(4))
+# print(statistics.round(4))
 
-statistics.to_csv("results/corner_statistics.csv", index=False)
+# statistics.to_csv("results/corner_statistics.csv", index=False)
+
+def estimate_straight_thresholds(
+    lap,
+    straight_ranges,
+    percentile=0.99
+):
+
+    straight_data = pd.concat([
+        lap.iloc[start:end]
+        for start, end in straight_ranges.values()
+    ])
+
+    parameters = [
+        "yaw_rate_abs",
+        "yaw_rate_abs_rate",
+        "curvature_gyro_abs",
+        "curvature_gyro_rate"
+    ]
+
+    thresholds = {}
+
+    for parameter in parameters:
+
+        values = (
+            straight_data[parameter]
+            .replace([np.inf, -np.inf], np.nan)
+            .dropna()
+            .abs()
+        )
+
+        thresholds[parameter] = values.quantile(
+            percentile
+        )
+
+    return thresholds
+
+
+thresholds = estimate_straight_thresholds(lap, straight_ranges, percentile=0.99)
+
+for parameter, threshold in thresholds.items():
+    print(f"{parameter}: {threshold:.5f}")
+
+results = []
+
+for percentile in [0.50, 0.75, 0.90, 0.95, 0.98, 0.99]:
+
+    thresholds = estimate_straight_thresholds(
+        lap,
+        straight_ranges,
+        percentile=percentile
+    )
+
+    results.append({
+        "percentile": percentile,
+        **thresholds
+    })
+
+results = pd.DataFrame(results)
+
+print(results.round(5).to_string(index=False))
+
+yaw_thresholds = np.arange(0.10, 0.601, 0.025)
+
+curvature_thresholds = np.arange(0.005, 0.041, 0.001)
+
+def label_corner(corner_data, corner_id):
+
+    distance = (
+        corner_data["distance"]
+        - corner_data["distance"].iloc[0]
+    )
+
+    fig, axes = plt.subplots(
+        4, 1,
+        figsize=(15, 10),
+        sharex=True,
+        layout="constrained"
+    )
+
+    axes[0].plot(
+        distance,
+        corner_data["Speed"]
+    )
+    axes[0].set_ylabel("Speed")
+
+    axes[1].plot(
+        distance,
+        corner_data["ay_smooth"].abs()
+    )
+    axes[1].set_ylabel("Lateral acceleration")
+
+    axes[2].plot(
+        distance,
+        corner_data["yaw_rate_abs"]
+    )
+    axes[2].set_ylabel("Yaw rate")
+
+    axes[3].plot(
+        distance,
+        corner_data["curvature_gyro_abs"]
+    )
+    axes[3].set_ylabel("Gyro curvature")
+
+    for ax in axes:
+        ax.grid(alpha=0.3)
+
+    fig.suptitle(
+        f"Corner {corner_id}: Select A, B, C, D"
+    )
+
+    points = plt.ginput(4, timeout=0)
+
+    plt.close(fig)
+
+    if len(points) != 4:
+        raise ValueError("Select exactly four points")
+
+    boundaries = [point[0] for point in points]
+
+    if boundaries != sorted(boundaries):
+        raise ValueError("Select points in driving order")
+
+    return boundaries
+
+def assign_corner_phases(corner_data, boundaries):
+
+    corner_data = corner_data.copy()
+
+    distance = (
+        corner_data["distance"]
+        - corner_data["distance"].iloc[0]
+    )
+
+    A, B, C, D = boundaries
+
+    corner_data["manual_state"] = np.select(
+        [
+            (distance >= A) & (distance < B),
+            (distance >= B) & (distance < C),
+            (distance >= C) & (distance <= D)
+        ],
+        [
+            "corner_entry",
+            "mid_corner",
+            "corner_exit"
+        ],
+        default="unknown"
+    )
+
+    return corner_data
+
+corner_data = lap.iloc[500:580].copy()
+
+boundaries = label_corner(
+    corner_data,
+    corner_id=2
+)
+
+labelled_corner = assign_corner_phases(
+    corner_data,
+    boundaries
+)
+
+print(boundaries)
+
+print(
+    labelled_corner["manual_state"].value_counts()
+)
