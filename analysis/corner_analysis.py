@@ -480,11 +480,11 @@ def assign_corner_phases(corner_data, boundaries):
 
     return corner_data
 
-corner_data = lap.iloc[500:580].copy()
+corner_data = lap.iloc[550:640].copy()
 
 boundaries = label_corner(
     corner_data,
-    corner_id=2
+    corner_id=3
 )
 
 labelled_corner = assign_corner_phases(
