@@ -162,7 +162,7 @@ class DataExtractor:
             data["X"].diff(),
             data["Y"].diff())
 
-        data["distance"] = data["ds"].cumsum()
+        data["distance"] = data["ds"].fillna(0).cumsum()
 
         data["spatial_curvature_rate"] = (
             data["turning_curvature"].diff()
@@ -175,7 +175,14 @@ class DataExtractor:
 
         v = data["Speed"].where(data["Speed"] > 2.0)
 
-        data["curvature_gyro"] = data["yaw_rate"] / v
+        data["curvature_gyro_abs"] = data["yaw_rate_smooth"].abs() / v
+        data["curvature_gyro_rate"] = savgol_filter(
+            data["curvature_gyro_abs"].to_numpy(),
+            window_length=11,
+            polyorder=3,
+            deriv=1,
+            delta=0.04)
+
         data["curvature_acc"] = data["ay"] / v**2
 
         v = data["Speed"] / 3.6
@@ -327,15 +334,55 @@ class DataExtractor:
         plt.legend()
         plt.grid(alpha=0.3)
         plt.show()
+    
+    def calculate_dynamic_features(self, data, window=11):
+
+        data = data.copy()
+
+        # racebox sampling rate (25 Hz)
+        dt = 0.04
+
+        # yaw rate from deg/s to rad/s
+        yaw_rate = np.deg2rad(data["GyroZ"].to_numpy())
+
+        # Lateral acceleration in m/s²
+        ay = data["GForceX"].to_numpy() * 9.81
+
+        # Savitzky-Golay filter for smoothing yaw rate and lateral acceleration
+        # same as in parametric curvature calculation,
+        # but with a different window size
+        data["yaw_rate_smooth"] = savgol_filter(yaw_rate, window, 3)
+
+        data["ay_smooth"] = savgol_filter(ay, window, 3)
+
+        # Yaw acceleration
+        data["yaw_acceleration"] = savgol_filter(yaw_rate, window, 3, deriv=1, delta=dt)
+
+        # Absolute yaw rate
+        data["yaw_rate_abs"] = (data["yaw_rate_smooth"].abs())
+
+        # Rate of absolute yaw rate
+        data["yaw_rate_abs_rate"] = (
+            np.sign(data["yaw_rate_smooth"]) * data["yaw_acceleration"])
+
+        # Lateral jerk
+        data["lateral_jerk"] = savgol_filter(ay, window, 3, deriv=1, delta=dt)
+
+        # Rate of absolute lateral acceleration
+        data["lateral_acc_abs_rate"] = (
+            np.sign(data["ay_smooth"]) * data["lateral_jerk"])
+
+        return data
 
     def extract_values(self, data):
         data = self.prepare_data(data)
         data = self.calculate_turning_radius_parametric(data)
         data = self.calculate_turning_radius_3point(data)
+        data = self.calculate_dynamic_features(data)
         data = self.add_additional_features(data)
-        self.plot_turning_radius_histogram(data)
-        self.plot_turning_radius_histogram_parametric(data)
+        # self.plot_turning_radius_histogram(data)
+        # self.plot_turning_radius_histogram_parametric(data)
         self.plot_radius_on_track(data)
-        self.compare_radius_histograms(data)
-        self.plot_small_radius(data)
+        # self.compare_radius_histograms(data)
+        # self.plot_small_radius(data)
         return data
