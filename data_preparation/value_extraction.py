@@ -374,7 +374,7 @@ class DataExtractor:
 
         return data
 
-    def plot_lateral_acceleration_histogram(self, data, threshold=1.3, bin_width=0.1):
+    def plot_lateral_acceleration_histogram(self, data, threshold=1.3):
 
         ay = data["ay"].abs() / 9.81
 
