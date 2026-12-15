@@ -201,10 +201,9 @@ class DataExtractor:
 
         return data
 
-    def plot_turning_radius_histogram(self, data):
+    def plot_turning_radius_histogram(self, data, threshold=1.3):
 
-        radius = data["turning_radius"]
-
+        radius = data.loc[data["GForceX"].abs() > threshold, "turning_radius"]
         radius = radius[np.isfinite(radius)]
         radius = radius[radius > 0]
 
@@ -218,14 +217,15 @@ class DataExtractor:
 
         plt.xlabel("Turning radius [m]")
         plt.ylabel("Number of samples")
-        plt.title("Turning radius distribution")
+        plt.title(f"Turning radius distribution 3-point |ay| > {threshold}")
         plt.grid(axis="y", alpha=0.3)
 
         plt.show()
-    
-    def plot_turning_radius_histogram_parametric(self, data):
 
-        radius = data["turning_radius_parametric"]
+    def plot_turning_radius_histogram_parametric(self, data, threshold=1.3):
+
+        radius = data.loc[data["GForceX"].abs() > threshold,
+                          "turning_radius_parametric"]
 
         radius = radius[np.isfinite(radius)]
         radius = radius[radius > 0]
@@ -240,7 +240,7 @@ class DataExtractor:
 
         plt.xlabel("Turning radius [m]")
         plt.ylabel("Number of samples")
-        plt.title("Turning radius distribution")
+        plt.title(f"Turning radius distribution parametric |ay| > {threshold}")
         plt.grid(axis="y", alpha=0.3)
 
         plt.show()    
@@ -271,21 +271,24 @@ class DataExtractor:
         plt.grid(alpha=0.3)
         plt.show()
 
-    def compare_radius_histograms(self, data):
+    def compare_radius_histograms(self, data, threshold=1.3):
 
         bins = np.arange(0, 102.5, 2.5)
 
         plt.figure(figsize=(12, 6))
+        
+        radius_3 = data.loc[data["GForceX"].abs() > threshold, "turning_radius"]
+        radius_parametric = data.loc[data["GForceX"].abs() > threshold, "turning_radius_parametric"]
 
         plt.hist(
-            data["turning_radius"].dropna(),
+            radius_3.dropna(),
             bins=bins,
             alpha=0.5,
             label="3-Point Circle"
         )
 
         plt.hist(
-            data["turning_radius_parametric"].dropna(),
+            radius_parametric.dropna(),
             bins=bins,
             alpha=0.5,
             label="Parametric"
@@ -293,7 +296,7 @@ class DataExtractor:
 
         plt.xlabel("Turning radius [m]")
         plt.ylabel("Number of samples")
-        plt.title("Comparison of radius estimation methods")
+        plt.title(f"Comparison of radius estimation methods |ay| > {threshold}")
 
         plt.legend()
         plt.grid(alpha=0.3)
@@ -376,7 +379,7 @@ class DataExtractor:
 
     def plot_lateral_acceleration_histogram(self, data, threshold=1.3):
 
-        ay = data["ay"].abs() / 9.81
+        ay = data["GForceX"].abs()
 
         # Selecting samples
         mask = ay > threshold
@@ -412,10 +415,10 @@ class DataExtractor:
         data = self.calculate_turning_radius_3point(data)
         data = self.calculate_dynamic_features(data)
         data = self.add_additional_features(data)
-        self.plot_lateral_acceleration_histogram(data)
-        # self.plot_turning_radius_histogram(data)
-        # self.plot_turning_radius_histogram_parametric(data)
+        # self.plot_lateral_acceleration_histogram(data)
+        self.plot_turning_radius_histogram(data)
+        self.plot_turning_radius_histogram_parametric(data)
         # self.plot_radius_on_track(data)
-        # self.compare_radius_histograms(data)
+        self.compare_radius_histograms(data)
         # self.plot_small_radius(data)
         return data
