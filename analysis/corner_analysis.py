@@ -202,7 +202,7 @@ def plot_selected_corner(lap, corner_data):
 
 data = pd.read_csv("data/endurance_fsaa.csv")
 
-lap = data[data["Lap"] == 2].copy()
+lap = data[data["Lap"].isin([2, 3])].copy()
 lap = lap.reset_index(drop=True)
 
 extractor = DataExtractor(lap)
@@ -224,7 +224,7 @@ lap = extractor.extract_values(lap)
 corner_data_1 = lap.iloc[250:370].copy()
 corner_data_2 = lap.iloc[500:580].copy()
 corner_data_3 = lap.iloc[550:640].copy()
-corner_data_4 = lap.iloc[620:700].copy()
+corner_data_4 = lap.iloc[620:710].copy()
 corner_data_5 = lap.iloc[680:795].copy()
 corner_data_6 = lap.iloc[960:1080].copy()
 corner_data_7 = lap.iloc[1060:1240].copy()
@@ -237,13 +237,13 @@ straight_data_3 = lap.iloc[440:500].copy()
 straight_data_4 = lap.iloc[795:830].copy()
 straight_data_5 = lap.iloc[910:950].copy()
 straight_data_6 = lap.iloc[1310:1350].copy()
-plot_selected_corner(lap, straight_data_6)
+plot_selected_corner(lap, corner_data_4)
 
 corner_ranges = {
     1: (250, 390),
     2: (500, 580),
     3: (550, 640),
-    4: (620, 700),
+    4: (620, 710),
     5: (680, 810),
     6: (960, 1080),
     7: (1060, 1240),
@@ -480,20 +480,120 @@ def assign_corner_phases(corner_data, boundaries):
 
     return corner_data
 
-corner_data = lap.iloc[550:640].copy()
+# corner_data = lap.iloc[1420:1560].copy()
 
-boundaries = label_corner(
-    corner_data,
-    corner_id=3
+# boundaries = label_corner(
+#     corner_data,
+#     corner_id=9
+# )
+
+# labelled_corner = assign_corner_phases(
+#     corner_data,
+#     boundaries
+# )
+
+# print(boundaries)
+
+# print(
+#     labelled_corner["manual_state"].value_counts()
+# )
+
+corner_boundaries = {
+    1: (13.7, 30.1, 68.5, 78.1),
+    2: (7.5, 12.5, 20.5, 28.4),
+    3: (8.5, 14, 25, 32.5),
+    4: (6.2, 12, 22.5, 35),
+    5: (11.5, 22.4, 30.6, 52.7),
+    6: (17.7, 24, 30, 47.5),
+    7: (3.8, 24.1, 85, 113.2),
+    8: (12.8, 21.4, 25, 34.5),
+    9: (9, 15, 24.5, 51)
+}
+
+data = pd.read_csv("data/endurance_fsaa.csv")
+
+lap = data[data["Lap"].isin([2, 3])].copy()
+
+lap = lap.sort_values("Time").reset_index(drop=True)
+
+extractor = DataExtractor(lap)
+lap = extractor.extract_values(lap)
+
+
+def label_all_corners(lap, corner_ranges, corner_boundaries):
+
+    lap = lap.copy().reset_index(drop=True)
+
+    lap["manual_state"] = "unknown"
+    lap["corner_id"] = pd.Series(
+        pd.NA,
+        index=lap.index,
+        dtype="Int64"
+    )
+
+    for corner_id, (start, end) in corner_ranges.items():
+
+        corner_data = lap.iloc[start:end]
+
+        distance = (
+            corner_data["distance"]
+            - corner_data["distance"].iloc[0]
+        )
+
+        A, B, C, D = corner_boundaries[corner_id]
+
+        if not (
+            distance.iloc[0] <= A < B < C < D
+            <= distance.iloc[-1]
+        ):
+            raise ValueError(
+                f"Invalid boundaries for corner {corner_id}"
+            )
+
+        phases = {
+            "corner_entry": (
+                (distance >= A) & (distance < B)
+            ),
+
+            "mid_corner": (
+                (distance >= B) & (distance < C)
+            ),
+
+            "corner_exit": (
+                (distance >= C) & (distance < D)
+            )
+        }
+
+        for state, mask in phases.items():
+
+            indices = corner_data.index[mask]
+
+            # Checking for overlapping labels
+            conflict = (
+                lap.loc[indices, "manual_state"] != "unknown"
+            )
+
+            if conflict.any():
+
+                conflict_indices = conflict.index[conflict]
+
+                raise ValueError(
+                    f"Overlapping labels in corner {corner_id}: "
+                    f"{conflict_indices.tolist()}"
+                )
+
+            lap.loc[indices, "manual_state"] = state
+            lap.loc[indices, "corner_id"] = corner_id
+
+    return lap
+
+
+labelled_data = label_all_corners(
+    lap,
+    corner_ranges,
+    corner_boundaries
 )
-
-labelled_corner = assign_corner_phases(
-    corner_data,
-    boundaries
-)
-
-print(boundaries)
 
 print(
-    labelled_corner["manual_state"].value_counts()
+    labelled_data["manual_state"].value_counts()
 )

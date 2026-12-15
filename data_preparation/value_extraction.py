@@ -374,14 +374,47 @@ class DataExtractor:
 
         return data
 
+    def plot_lateral_acceleration_histogram(self, data, threshold=1.3, bin_width=0.1):
+
+        ay = data["ay"].abs() / 9.81
+
+        # Selecting samples
+        mask = ay > threshold
+
+        ay_filtered = ay[mask].dropna()
+
+        plt.figure(figsize=(14, 7))
+
+        plt.hist(
+            ay_filtered,
+            bins=np.arange(1.3, 2.001, 0.025),
+            edgecolor="black"
+        )
+
+        plt.xlabel("Lateral acceleration [g]")
+        plt.ylabel("Number of samples")
+
+        plt.xlim(1.25, 2.0)
+        plt.xticks(np.arange(1.25, 2.01, 0.05))
+
+        plt.title(
+            f"Lateral acceleration distribution "
+            f"(|ay| > {threshold} g)"
+        )
+
+        plt.grid(axis="y", alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
     def extract_values(self, data):
         data = self.prepare_data(data)
         data = self.calculate_turning_radius_parametric(data)
         data = self.calculate_turning_radius_3point(data)
         data = self.calculate_dynamic_features(data)
         data = self.add_additional_features(data)
+        self.plot_lateral_acceleration_histogram(data)
         # self.plot_turning_radius_histogram(data)
-        self.plot_turning_radius_histogram_parametric(data)
+        # self.plot_turning_radius_histogram_parametric(data)
         # self.plot_radius_on_track(data)
         # self.compare_radius_histograms(data)
         # self.plot_small_radius(data)
